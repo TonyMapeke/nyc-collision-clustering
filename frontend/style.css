@@ -516,8 +516,13 @@ body {
 
 /* ---------- phones ---------- */
 
-/* the legend and an open popup don't both fit under the panel, so the popup wins */
 @media (max-width: 600px) {
+  /* on a phone the map needs the room more than the intro sentence does */
+  .intro {
+    display: none;
+  }
+
+  /* the legend and an open popup don't both fit under the panel, so the popup wins */
   body.popup-open #legend {
     display: none;
   }
