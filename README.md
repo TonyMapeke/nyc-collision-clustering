@@ -1,5 +1,7 @@
 # Bronx Collision Hotspot Analysis
 
+**Live map:** https://bronx-collisions.onrender.com
+
 Finds the most dangerous places to be on a Bronx road by clustering 306K+ motor vehicle collisions into hotspots and ranking them by harm, not just crash count. Results are served through a FastAPI + PostGIS backend to an interactive Leaflet map where you can search streets, click anywhere for the nearest hotspot, and zoom from a borough-wide heatmap down to individual intersections.
 
 ## Why severity, not frequency
@@ -25,7 +27,7 @@ Each factor is min-max scaled to 0–1 before weighting. Without that step, cras
 
 ## Stack
 
-Python, pandas, GeoPandas, Shapely, scikit-learn, SciPy, seaborn, PostgreSQL + PostGIS, SQLAlchemy, FastAPI, JavaScript, Leaflet
+Python, pandas, GeoPandas, Shapely, scikit-learn, SciPy, seaborn, PostgreSQL + PostGIS, SQLAlchemy, FastAPI, JavaScript, Leaflet. Hosted on Neon (database) and Render (API and site).
 
 ## Project structure
 
@@ -34,7 +36,8 @@ nyc-collision-clustering/
 ├── api/
 │   ├── main.py          # endpoints
 │   ├── database.py      # SQLAlchemy engine
-│   └── schemas.py       # Pydantic response models
+│   ├── schemas.py       # Pydantic response models
+│   └── requirements.txt # just what the API needs, for hosting
 ├── data/
 │   ├── raw/             # untouched API pull (gitignored)
 │   └── processed/       # cleaned and derived outputs (gitignored)
@@ -81,7 +84,7 @@ BRONX_DB_PASSWORD=your_postgres_password
 Then, connected to `bronx_collisions`:
 
 1. Run the structure section of `sql/schema.sql` (tables and indexes)
-2. Load the data: `python scripts/load_to_postgres.py`
+2. Load the data: `python -m scripts.load_to_postgres` (run from the project root)
 
 The load script empties the tables, loads both CSVs, and fills in the geometry columns and danger ranks in a single transaction, so it's also how you reload after rerunning the notebooks.
 
@@ -132,13 +135,32 @@ Without it, the map falls back to standard OpenStreetMap tiles.
 - The data was pulled on November 21, 2026. The most recent months may still be affected by reporting lag.
 - The danger score measures total harm at a location, not harm per crash, so busy corridors still get credit for volume. A per-crash rate would favor quieter roads with unusually severe crashes instead. Total harm was the deliberate choice here.
 
+## Deployment
+
+The live site runs on three free services:
+
+| Part | Host | Setup |
+|---|---|---|
+| Database | Neon (Postgres + PostGIS) | Structure section of `sql/schema.sql`, then the load script run locally with `DATABASE_URL` set to Neon's connection string |
+| API | Render web service | Build `pip install -r api/requirements.txt`, start `uvicorn api.main:app --host 0.0.0.0 --port $PORT`, health check `/health` |
+| Map | Render static site | Publishes `frontend/`. The build command writes `config.js` from a `CARTO_KEY` environment variable, so the key stays out of git |
+
+Environment variables:
+
+- `DATABASE_URL` (API, and the load script when loading into Neon): the hosted database's connection string. Without it, both fall back to the local settings in `.env`.
+- `ALLOWED_ORIGINS` (API): the live site's address, so the browser lets the map call the API (CORS).
+- `CARTO_KEY` (site): a CARTO key restricted to the live site's address. Local development uses a separate key restricted to localhost.
+
+`app.js` uses the local API when the page is opened from localhost and the hosted one everywhere else.
+
+The free API sleeps after 15 minutes without visitors, so the first visit after that can take up to a minute. The map shows a message while it waits.
+
 ## Status
 
-The data pipeline, database, API, and map all work end to end locally, including the design pass (street-sign styling, a zoom-aware legend, a guided tour of the top three hotspots, and the heatmap clipped to the Bronx outline).
+The data pipeline, database, API, and map all work end to end and are deployed, including the design pass (street-sign styling, a zoom-aware legend, a guided tour of the top three hotspots, and the heatmap clipped to the Bronx outline).
 
 Next up:
 
-- Deployment, so the map has a live link
 - API tests with pytest
 - Docker setup
 - Filtering by year, severity, or cause
