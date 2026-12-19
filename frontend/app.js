@@ -1,4 +1,6 @@
-const API_URL = "http://127.0.0.1:8000";
+// local api when running on this computer, the hosted one everywhere else
+const IS_LOCAL = ["localhost", "127.0.0.1"].includes(location.hostname);
+const API_URL = IS_LOCAL ? "http://127.0.0.1:8000" : "https://bronx-collisions-api.onrender.com";
 
 const BRONX_BOUNDS = L.latLngBounds([40.78, -73.95], [40.92, -73.74]);
 
