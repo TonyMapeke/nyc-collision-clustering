@@ -32,7 +32,7 @@ Python, pandas, GeoPandas, Shapely, scikit-learn, SciPy, seaborn, PostgreSQL + P
 ## Project structure
 
 ```
-nyc-collision-clustering/
+bronx-collision-clustering/
 ├── api/
 │   ├── main.py          # endpoints
 │   ├── database.py      # SQLAlchemy engine
@@ -44,9 +44,13 @@ nyc-collision-clustering/
 ├── frontend/
 │   ├── index.html
 │   ├── app.js           # map, heatmap, circles, popups, search
-│   └── style.css
+│   ├── style.css
+│   ├── bronx_boundary.geojson  # outline the heatmap is clipped to
+│   ├── favicon.svg              # tab icon
+│   └── apple-touch-icon.png     # iPhone home-screen icon
 ├── notebooks/           # 01–05, run in order
 ├── scripts/
+│   ├── export_boundary.py       # makes bronx_boundary.geojson
 │   └── load_to_postgres.py
 ├── sql/
 │   └── schema.sql
