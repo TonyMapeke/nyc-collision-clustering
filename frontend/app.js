@@ -173,13 +173,30 @@ const boundaryRequest = fetch("bronx_boundary.geojson")
   .then((res) => (res.ok ? res.json() : null))
   .catch(() => null); // no outline file, so the heatmap just isn't clipped
 
+// the free server sleeps after 15 quiet minutes, so say so if the data is slow instead of looking broken
+const statusEl = document.getElementById("status");
+function showStatus(message) {
+  statusEl.textContent = message;
+  statusEl.hidden = !message;
+}
+const wakeTimer = setTimeout(
+  () => showStatus("Loading crash data. The server was asleep, so this can take up to a minute."),
+  3000
+);
+
 Promise.all([fetch(`${API_URL}/heatmap`).then((res) => res.json()), boundaryRequest])
   .then(([points, boundary]) => {
+    clearTimeout(wakeTimer);
+    showStatus("");
     if (boundary) drawBoundary(boundary);
     else console.warn("No bronx_boundary.geojson, run scripts/export_boundary.py");
     drawHeatmap(points, boundary);
   })
-  .catch((err) => console.error("Couldn't load heatmap:", err));
+  .catch((err) => {
+    clearTimeout(wakeTimer);
+    showStatus("Couldn't reach the server. Refresh the page to try again.");
+    console.error("Couldn't load heatmap:", err);
+  });
 
 let TOTAL_HOTSPOTS = 5324; // replaced with the real count once /hotspots loads
 

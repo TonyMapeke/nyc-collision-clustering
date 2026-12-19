@@ -183,6 +183,15 @@ body {
   display: none;
 }
 
+/* ---------- loading and error message ---------- */
+
+.status {
+  margin: 8px 2px 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
 /* ---------- tour footer inside the popup ---------- */
 
 .tour {
