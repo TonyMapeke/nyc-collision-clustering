@@ -1,7 +1,7 @@
 """
 Reload the bronx_collisions database from the processed CSVs.
 
-    python scripts/load_to_postgres.py
+    python -m scripts.load_to_postgres
 
 One command does the whole reload, in a single transaction:
   1. empties the hotspots and heatmap_points tables
@@ -10,29 +10,20 @@ One command does the whole reload, in a single transaction:
 If any step fails, nothing is changed.
 
 The tables themselves come from the structure section of sql/schema.sql.
-Credentials come from .env in the project root (gitignored).
+Credentials come from .env in the project root (gitignored), or from DATABASE_URL if it's set.
+Run it with -m from the project root so it can import the api's database settings.
 """
 
-import os
 from pathlib import Path
 
 import pandas as pd
-from dotenv import load_dotenv
-from sqlalchemy import create_engine, text
+from sqlalchemy import text
+
+# same connection settings as the api, so it loads into whichever database DATABASE_URL or .env points at
+from api.database import engine
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = PROJECT_ROOT / "data" / "processed"
-load_dotenv(PROJECT_ROOT / ".env")  # same .env the api uses, wherever this is run from
-
-DB_USER = os.environ.get("BRONX_DB_USER", "postgres")
-DB_PASSWORD = os.environ["BRONX_DB_PASSWORD"]  # no default, fail loudly if missing
-DB_HOST = os.environ.get("BRONX_DB_HOST", "localhost")
-DB_PORT = os.environ.get("BRONX_DB_PORT", "5432")
-DB_NAME = os.environ.get("BRONX_DB_NAME", "bronx_collisions")
-
-engine = create_engine(
-    f"postgresql+psycopg2://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
-)
 
 # columns that exist in the hotspots table; the _norm columns were only used to compute danger_score
 HOTSPOT_COLUMNS = [

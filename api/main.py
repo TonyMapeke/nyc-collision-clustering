@@ -3,12 +3,14 @@ Bronx collision hotspot API.
 
     python -m uvicorn api.main:app --reload
 """
+import os
 
 from fastapi import FastAPI, HTTPException, Query
+from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
+
 from api.database import engine
 from api.schemas import HeatmapPoint, Hotspot, NearbyHotspot
-from fastapi.middleware.cors import CORSMiddleware
 
 app = FastAPI(
     title="Bronx Collision Hotspot API",
@@ -16,14 +18,17 @@ app = FastAPI(
     version="0.1.0",
 )
 
-# the frontend runs on a different port, so the browser needs permission to call this API
+# the frontend runs on a different address, so the browser needs permission to call this API
+# local dev server, plus the live site's address from ALLOWED_ORIGINS (set on the host)
+allowed_origins = ["http://localhost:5500", "http://127.0.0.1:5500"]
+allowed_origins += [o.strip() for o in os.environ.get("ALLOWED_ORIGINS", "").split(",") if o.strip()]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5500", "http://127.0.0.1:5500"],
+    allow_origins=allowed_origins,
     allow_methods=["GET"],
     allow_headers=["*"],
 )
-
 # TRIM because the NYC data pads street names with trailing spaces
 HOTSPOT_COLUMNS = """
     cluster, crash_count, center_lat, center_lon, TRIM(top_street) AS top_street,
