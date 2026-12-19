@@ -4,9 +4,11 @@ Bronx collision hotspot API.
     python -m uvicorn api.main:app --reload
 """
 import os
+import re
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from sqlalchemy import text
 
 from api.database import engine
@@ -29,6 +31,9 @@ app.add_middleware(
     allow_methods=["GET"],
     allow_headers=["*"],
 )
+
+# /hotspots and /heatmap are a couple MB of json, and it compresses several times over
+app.add_middleware(GZipMiddleware, minimum_size=1000)
 # TRIM because the NYC data pads street names with trailing spaces
 HOTSPOT_COLUMNS = """
     cluster, crash_count, center_lat, center_lon, TRIM(top_street) AS top_street,
@@ -67,13 +72,46 @@ def get_all_hotspots():
     return rows
 
 
+# the data spells street names out (notebook 04), but people type "w fordham rd" or "e 149 st"
+STREET_TYPES = {
+    "AVE": "AVENUE", "AV": "AVENUE", "ST": "STREET", "RD": "ROAD", "DR": "DRIVE",
+    "BLVD": "BOULEVARD", "PKWY": "PARKWAY", "PL": "PLACE", "EXPY": "EXPRESSWAY",
+    "EXPWY": "EXPRESSWAY", "LN": "LANE", "TER": "TERRACE", "CT": "COURT", "SQ": "SQUARE",
+    "CONC": "CONCOURSE",
+}
+DIRECTIONS = {"E": "EAST", "W": "WEST", "N": "NORTH", "S": "SOUTH"}
+NUMBER_WORDS = {
+    "FIRST": "1", "SECOND": "2", "THIRD": "3", "FOURTH": "4", "FIFTH": "5",
+    "SIXTH": "6", "SEVENTH": "7", "EIGHTH": "8", "NINTH": "9", "TENTH": "10",
+}
+
+
+def normalize_search(query):
+    """Spell out a search the same way the street names were cleaned: "w fordham rd" -> "WEST FORDHAM ROAD"."""
+    words = re.sub(r"[^\w\s]", "", query.upper()).split()  # drop punctuation, so "st ann's" matches "ANNS"
+    words = [re.sub(r"^(\d+)(ST|ND|RD|TH)$", r"\1", w) for w in words]  # "149th" -> "149"
+    words = [NUMBER_WORDS.get(w, w) for w in words]  # "third" -> "3"
+    if len(words) > 1 and words[0] in DIRECTIONS:
+        words[0] = DIRECTIONS[words[0]]
+    if len(words) > 1 and words[0] == "ST":
+        words[0] = "SAINT"  # a street name that starts with St is a saint, like St Anns Avenue
+    # a street can end in a direction ("pelham pkwy s"), and then its type is the word before it
+    type_pos = -1
+    if len(words) > 2 and words[-1] in DIRECTIONS:
+        words[-1] = DIRECTIONS[words[-1]]
+        type_pos = -2
+    if len(words) > 1 and words[type_pos] in STREET_TYPES:
+        words[type_pos] = STREET_TYPES[words[type_pos]]
+    return " ".join(words)
+
+
 # /search and /nearby must stay above /{cluster_id} or they'd match it first
 @app.get("/hotspots/search", response_model=list[Hotspot])
 def search_hotspots(
     query: str = Query(..., min_length=2, description="Street name to search for"),
     limit: int = Query(20, ge=1, le=100),
 ):
-    """Street name search on either street. Substring match, case-insensitive."""
+    """Street name search on either street. Substring match, case-insensitive, abbreviations spelled out."""
     with engine.connect() as conn:
         rows = conn.execute(
             text(
@@ -81,11 +119,12 @@ def search_hotspots(
                 SELECT {HOTSPOT_COLUMNS}
                 FROM hotspots
                 WHERE top_street ILIKE :pattern OR cross_street ILIKE :pattern
+                   OR top_street ILIKE :spelled_out OR cross_street ILIKE :spelled_out
                 ORDER BY danger_score DESC
                 LIMIT :limit
                 """
             ),
-            {"pattern": f"%{query}%", "limit": limit},
+            {"pattern": f"%{query}%", "spelled_out": f"%{normalize_search(query)}%", "limit": limit},
         ).mappings().all()
     return rows
 
