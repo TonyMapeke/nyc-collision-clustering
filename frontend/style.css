@@ -513,3 +513,12 @@ body {
     transition: none !important;
   }
 }
+
+/* ---------- phones ---------- */
+
+/* the legend and an open popup don't both fit under the panel, so the popup wins */
+@media (max-width: 600px) {
+  body.popup-open #legend {
+    display: none;
+  }
+}

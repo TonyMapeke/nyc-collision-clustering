@@ -291,8 +291,19 @@ function popupHtml(h) {
 const POPUP_OPTIONS = { className: "hs-popup", maxWidth: 300 };
 
 // a popup that remembers which hotspot it's for, so the selection ring knows where to go
+// on a phone the panel covers the top of the map, so pan popups to open below it
+// (the legend at the bottom hides while a popup is open, see style.css)
+const narrowScreen = window.matchMedia("(max-width: 600px)");
+function popupOptions() {
+  if (!narrowScreen.matches) return POPUP_OPTIONS;
+  const top = document.getElementById("panel").getBoundingClientRect().bottom + 10;
+  return { ...POPUP_OPTIONS, autoPanPaddingTopLeft: L.point(10, top) };
+}
+map.on("popupopen", () => document.body.classList.add("popup-open"));
+map.on("popupclose", () => document.body.classList.remove("popup-open"));
+
 function hotspotPopup(h) {
-  const popup = L.popup(POPUP_OPTIONS);
+  const popup = L.popup(popupOptions());
   popup.hotspot = h;
   return popup;
 }
@@ -303,7 +314,7 @@ map.on("click", (e) => {
     .then((res) => res.json())
     .then((hotspots) => {
       if (hotspots.length === 0) {
-        L.popup(POPUP_OPTIONS).setLatLng(e.latlng).setContent('<p class="hs-empty">No hotspots within 500 m. Try clicking closer to a main road.</p>').openOn(map);
+        L.popup(popupOptions()).setLatLng(e.latlng).setContent('<p class="hs-empty">No hotspots within 500 m. Try clicking closer to a main road.</p>').openOn(map);
         return;
       }
       const h = hotspots[0];
@@ -368,12 +379,12 @@ function drawHotspots(hotspots) {
       fillOpacity: 0.9,
       bubblingMouseEvents: false, // clicking a circle shouldn't also trigger the map's /nearby click
     })
-      .bindPopup(() => popupHtml(h), POPUP_OPTIONS)
+      // a new popup per click, so its padding fits whatever the panel and legend look like right now
+      .on("click", () => hotspotPopup(h).setLatLng([h.center_lat, h.center_lon]).setContent(popupHtml(h)).openOn(map))
       .bindTooltip(escapeHtml(hotspotName(h)), { direction: "top", offset: [0, -radius], className: "hs-tooltip" })
       .on("mouseover", () => circle.setRadius(radius + 2)) // grow a little so it's clear what you're on
       .on("mouseout", () => circle.setRadius(radius))
       .addTo(hotspotLayer);
-    circle.getPopup().hotspot = h;
   }
   updateLayers();
 }

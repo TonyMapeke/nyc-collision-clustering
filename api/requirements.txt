@@ -1,5 +1,5 @@
-fastapi
-uvicorn
-sqlalchemy
-psycopg2-binary
-python-dotenv
+fastapi==0.168.3
+uvicorn==0.54.0
+sqlalchemy==2.1.10
+psycopg2-binary==2.9.13
+python-dotenv==1.2.3
